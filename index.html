@@ -18,6 +18,15 @@
     h1{font:700 clamp(2.2rem,7vw,3.6rem)/1.05 "Playfair Display",serif;color:var(--green);margin:12px 0}
     .sub{color:var(--muted);max-width:560px;line-height:1.65;margin:0}
     .layout{display:grid;grid-template-columns:280px 1fr;gap:18px;align-items:start}
+    .launch{display:flex;justify-content:center;margin:4px 0 26px}
+    .launch button{background:var(--green);color:#fff;border:0;border-radius:14px;padding:18px 34px;font:700 1.08rem "DM Sans";cursor:pointer;box-shadow:0 8px 20px #244b3924;min-width:min(100%,320px)}
+    .back{border:1px solid var(--line);background:#fff;color:var(--green);border-radius:9px;padding:9px 13px;font:600 .82rem "DM Sans";cursor:pointer}
+    .gift-view{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:38px 1fr;gap:12px}
+    .gift-view img{display:block;max-width:190px;max-height:190px;object-fit:cover;border-radius:12px;border:1px solid var(--line);margin-top:10px}
+    .gift-view h3{font-size:1rem;margin:2px 0 6px;color:var(--green)}
+    .gift-view p{font-size:.88rem;color:var(--muted);line-height:1.55;margin:5px 0}
+    .gift-view a{color:var(--red);font-size:.85rem;overflow-wrap:anywhere}
+    .mode-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .panel,.editor{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 8px 28px #263b2b08}
     .panel h2,.editor h2{font-size:1rem;margin:0 0 12px;color:var(--green)}
     .people{display:grid;gap:6px}.person{border:0;background:transparent;text-align:left;padding:11px 12px;border-radius:10px;font:500 .92rem "DM Sans";color:var(--ink);cursor:pointer}
@@ -50,13 +59,14 @@
   <section class="hero">
     <div class="eyebrow">Un detalle especial</div>
     <h1>Mis regalos favoritos</h1>
-    <p class="sub">Elige tu nombre y comparte hasta cinco ideas de regalos. Puedes añadir una foto si quieres. Los cambios se guardan en línea.</p>
+    <p class="sub">Descubre las ideas de regalo de cada participante. También puedes completar tu propia lista con hasta cinco opciones y añadir fotos.</p>
   </section>
-  <main class="layout">
+  <div class="launch"><button id="openList">Lista de regalos</button></div>
+  <main class="layout" id="mainLayout" hidden>
     <aside class="panel">
       <h2>Participantes</h2>
       <div id="people" class="people"><div class="empty">Cargando participantes…</div></div>
-      <p class="hint">Selecciona un nombre para ver o editar sus ideas.</p>
+      <p class="hint">Selecciona un participante para ver los regalos que desea.</p>
     </aside>
     <section class="editor">
       <div id="editorContent"><div class="empty">Selecciona un participante para comenzar.</div></div>
@@ -78,6 +88,12 @@
   let participants = [];
   let selectedId = null;
   let currentGifts = [];
+  let currentMode = 'view';
+
+  document.querySelector('#openList').addEventListener('click', () => {
+    document.querySelector('#mainLayout').hidden = false;
+    document.querySelector('#people').scrollIntoView({behavior:'smooth',block:'start'});
+  });
 
   const escapeHtml = (s='') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function renderPeople(){
@@ -96,7 +112,37 @@
     const p = participants.find(x=>x.id===id);
     currentGifts = Array.isArray(p?.regalos) ? p.regalos : [];
     renderPeople();
-    renderEditor(p);
+    currentMode = 'view';
+    renderGiftView(p);
+  }
+  function renderGiftView(p){
+    if(!p){editorEl.innerHTML='<div class="empty">Selecciona un participante para ver su lista.</div>';return;}
+    const gifts = Array.isArray(p.regalos) ? p.regalos : [];
+    const filled = gifts.filter(g=>g && (g.nombre || g.descripcion || g.imagen || g.url));
+    editorEl.innerHTML = `
+      <div class="editor-top">
+        <div><div class="eyebrow">Lista de regalos</div><h2>${escapeHtml(p.nombre)}</h2></div>
+        <span class="count">${filled.length} de 5 ideas</span>
+      </div>
+      ${filled.length ? filled.map((g,i)=>`
+        <article class="gift-view">
+          <div class="num">${i+1}</div>
+          <div>
+            <h3>${escapeHtml(g.nombre || 'Idea de regalo')}</h3>
+            ${g.descripcion ? `<p>${escapeHtml(g.descripcion)}</p>` : ''}
+            ${g.imagen ? `<a href="${escapeHtml(g.imagen)}" target="_blank" rel="noopener"><img src="${escapeHtml(g.imagen)}" alt="Imagen de ${escapeHtml(g.nombre || 'regalo')}"></a>` : ''}
+            ${g.url ? `<p><a href="${escapeHtml(g.url)}" target="_blank" rel="noopener">Ver regalo</a></p>` : ''}
+          </div>
+        </article>`).join('') : '<div class="empty">Todavía no hay regalos guardados para esta persona.</div>'}
+      <div class="actions mode-actions">
+        <button class="back" id="backToPeople">← Volver a participantes</button>
+        <button class="primary" id="editGifts">Editar esta lista</button>
+      </div>
+      <p class="viewnote">Las listas son visibles para quienes tengan acceso a esta página.</p>`;
+    editorEl.querySelector('#backToPeople').addEventListener('click',()=>{
+      selectedId=null;renderPeople();editorEl.innerHTML='<div class="empty">Selecciona un participante para ver sus regalos.</div>';
+    });
+    editorEl.querySelector('#editGifts').addEventListener('click',()=>renderEditor(p));
   }
   function renderEditor(p){
     if(!p){editorEl.innerHTML='<div class="empty">Selecciona un participante.</div>';return;}
@@ -113,7 +159,7 @@
             <div><label>Foto (opcional)</label><div class="uploadrow"><input type="file" class="gift-image" accept="image/png,image/jpeg,image/webp"><img class="preview" alt="Vista previa" src="${escapeHtml(g.imagen||'')}" style="${g.imagen?'display:block':''}"></div></div>
           </div>
         </div>`).join('')}</div>
-      <div class="actions"><button class="primary" id="save">Guardar mis regalos</button><span class="status" id="status" aria-live="polite"></span></div>
+      <div class="actions"><button class="primary" id="save">Guardar mis regalos</button><button class="back" id="cancelEdit">Cancelar</button><span class="status" id="status" aria-live="polite"></span></div>
       <p class="viewnote">Las listas son visibles para quienes tengan acceso a esta página. Cualquier visitante puede modificarlas; no incluyas datos privados.</p>`;
     editorEl.querySelectorAll('.gift-image').forEach(input=>input.addEventListener('change',()=>{
       const file=input.files?.[0]; if(!file)return;
@@ -121,6 +167,7 @@
       preview.src=URL.createObjectURL(file);preview.style.display='block';
     }));
     editorEl.querySelector('#save').addEventListener('click',saveGifts);
+    editorEl.querySelector('#cancelEdit').addEventListener('click',()=>renderGiftView(p));
   }
   async function saveGifts(){
     const button=editorEl.querySelector('#save'), status=editorEl.querySelector('#status');
@@ -151,9 +198,11 @@
       const p=participants.find(x=>x.id===selectedId);p.regalos=saved;currentGifts=saved;
       status.className='status ok';status.textContent='¡Guardado correctamente!';
       renderPeople();
-      // Keep the saved form visible, including image URLs.
-      renderEditor(p);
-      const newStatus=editorEl.querySelector('#status');newStatus.className='status ok';newStatus.textContent='¡Guardado correctamente!';
+      renderGiftView(p);
+      const notice=document.createElement('p');
+      notice.className='status ok';
+      notice.textContent='¡Lista guardada correctamente!';
+      editorEl.querySelector('.actions').appendChild(notice);
     }catch(e){status.className='status err';status.textContent='No se pudo guardar: '+(e.message||'Error inesperado');}
     finally{button.disabled=false;}
   }
